@@ -182,20 +182,29 @@ const StaffComplaintCard: React.FC<StaffComplaintCardProps> = ({
 
   const statusBadgeClass =
     STATUS_COLORS[complaint.status as keyof typeof STATUS_COLORS] || 'bg-slate-100 text-slate-800';
-  const priorityBadgeClass =
-    PRIORITY_COLORS[complaint.priority as keyof typeof PRIORITY_COLORS] ||
-    'bg-slate-100 text-slate-800';
+  const priorityBadgeClass = complaint.priority === Priority.HIGH
+    ? 'bg-red-100 text-red-800 ring-1 ring-inset ring-red-200'
+    : complaint.priority === Priority.MEDIUM
+      ? 'bg-amber-100 text-amber-900 ring-1 ring-inset ring-amber-200'
+      : 'bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-200';
+  const roleAccent = viewerRole === Role.MENTOR
+    ? 'border-l-emerald-500'
+    : viewerRole === Role.HOD
+      ? 'border-l-amber-500'
+      : viewerRole === Role.ADMIN
+        ? 'border-l-violet-500'
+        : 'border-l-blue-500';
 
   return (
     <div
-      className={`bg-white rounded-[2.5rem] border transition-all duration-300 ${
-        complaint.escalationLevel === EscalationLevel.ADMIN && !isResolved
-          ? 'border-red-200 shadow-xl'
-          : 'border-slate-100 shadow-lg hover:shadow-2xl'
+      className={`bg-white rounded-2xl border border-l-4 transition-shadow duration-200 shadow-sm hover:shadow-md ${roleAccent} ${
+        complaint.priority === Priority.HIGH && !isResolved
+          ? 'border-red-300 escalated-pulse'
+          : 'border-slate-200'
       }`}
     >
-      <div className="p-8 md:p-10">
-        <div className="flex flex-col xl:flex-row gap-10">
+      <div className="p-4 sm:p-6 lg:p-7">
+        <div className="flex min-w-0 flex-col gap-6 xl:flex-row xl:gap-8">
           <div className="flex-1 space-y-6">
             <div className="flex flex-wrap items-center gap-3">
               <span

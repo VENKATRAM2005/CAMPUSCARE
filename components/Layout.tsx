@@ -11,13 +11,13 @@ interface LayoutProps {
 
 const Layout: React.FC<LayoutProps> = ({ children, session, onLogout }) => {
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      <header className="sticky top-0 z-50 border-b border-slate-200/80 bg-white/95 shadow-sm backdrop-blur">
+        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
             <div className="flex items-center space-x-2">
               <Shield className="h-8 w-8 text-blue-600" />
-              <span className="text-xl font-bold text-slate-900 tracking-tight">CampusCare</span>
+              <span className="text-lg font-bold tracking-tight text-slate-900">CampusCare</span>
             </div>
 
             {session && (
@@ -28,7 +28,7 @@ const Layout: React.FC<LayoutProps> = ({ children, session, onLogout }) => {
                 </div>
                 <button
                   onClick={onLogout}
-                  className="p-2 text-slate-400 hover:text-red-500 transition-colors rounded-full hover:bg-red-50"
+                  aria-label="Log out" className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700"
                   title="Logout"
                 >
                   <LogOut className="h-5 w-5" />
@@ -39,7 +39,7 @@ const Layout: React.FC<LayoutProps> = ({ children, session, onLogout }) => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         {children}
       </main>
 

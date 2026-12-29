@@ -97,10 +97,10 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
   const displayedComplaints = view === 'ESCALATIONS' ? adminActionable : allComplaints;
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
+    <div className="role-board role-admin space-y-6 sm:space-y-8">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
-          <h2 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tighter uppercase">
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900">
             Governance Command
           </h2>
           <p className="text-slate-500 font-bold uppercase text-xs tracking-widest mt-1">
@@ -269,21 +269,21 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
         </div>
 
         {isLoading ? (
-          <div className="bg-white rounded-[2.5rem] p-20 text-center border border-slate-100 shadow-sm">
+          <div className="bg-white rounded-2xl p-8 sm:p-12 text-center border border-slate-100 shadow-sm">
             <RefreshCw className="h-10 w-10 text-blue-500 mx-auto mb-4 animate-spin" />
             <p className="text-slate-500 font-bold text-sm uppercase tracking-widest">
               Loading institutional complaints...
             </p>
           </div>
         ) : displayedComplaints.length === 0 ? (
-          <div className="bg-white rounded-[3rem] p-24 text-center border-2 border-dashed border-slate-200">
+          <div className="bg-white rounded-2xl p-8 sm:p-12 text-center border-2 border-dashed border-slate-200">
             <Search className="h-14 w-14 text-slate-200 mx-auto mb-4" />
             <p className="text-slate-400 font-black text-xl tracking-tighter uppercase">
               No Matching Complaints Found
             </p>
           </div>
         ) : (
-          <div className="grid gap-8">
+          <div className="grid gap-4 sm:gap-5">
             {displayedComplaints.map((complaint) => {
               const canModify =
                 complaint.escalationLevel === EscalationLevel.ADMIN &&

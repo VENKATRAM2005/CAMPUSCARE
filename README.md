@@ -31,6 +31,36 @@ Higher-education institutions often handle student complaints across disconnecte
 - **Role-Scoped Analytics Dashboard:** Aggregated status totals plus category, priority, and staff-only sentiment distributions scoped to each caller's authorized visibility.
 - **Student Resolution Feedback:** Single-submission star rating and optional comment after resolution, protected against duplicate submissions and unauthorized access.
 
+## Application Screenshots
+
+> Captured automatically via headless Chrome CDP (`1440×900` desktop viewport at `2×` pixel density) against an **isolated local in-memory H2 database** using synthetic demo accounts and synthetic complaints. No personal data, credentials, or production records appear. Because no `GEMINI_API_KEY` is configured in the isolated test environment, AI suggestions are intentionally left unpopulated (`SENTIMENT: NOT ANALYSED`).
+
+### Landing Page
+![CampusCare Landing Page](docs/screenshots/landing-page.png)
+
+### Student Dashboard
+![Student Dashboard](docs/screenshots/student-dashboard.png)
+
+### Grievance Redressal Form
+![Grievance Redressal Form](docs/screenshots/grievance-form.png)
+
+### Resolution Feedback Modal
+![Resolution Feedback Modal](docs/screenshots/resolution-feedback.png)
+
+### Mentor Dashboard
+![Mentor Dashboard](docs/screenshots/mentor-dashboard.png)
+
+### HOD Dashboard
+![HOD Dashboard](docs/screenshots/hod-dashboard.png)
+
+### Admin Dashboard
+![Admin Dashboard](docs/screenshots/admin-dashboard.png)
+
+### Admin User Management
+![Admin User Management](docs/screenshots/admin-user-management.png)
+
+---
+
 ---
 
 ## System Architecture
@@ -140,35 +170,8 @@ Accessible strictly inside the Admin Portal under the **User Management** tab an
 
 ---
 
-## Application Screenshots
-
-> Captured automatically via headless Chrome CDP (`1440×900` desktop viewport at `2×` pixel density) against an **isolated local in-memory H2 database** using synthetic demo accounts and synthetic complaints. No personal data, credentials, or production records appear. Because no `GEMINI_API_KEY` is configured in the isolated test environment, AI suggestions are intentionally left unpopulated (`SENTIMENT: NOT ANALYSED`).
-
-### Landing Page
-![CampusCare Landing Page](docs/screenshots/landing-page.png)
-
-### Student Dashboard
-![Student Dashboard](docs/screenshots/student-dashboard.png)
-
-### Grievance Redressal Form
-![Grievance Redressal Form](docs/screenshots/grievance-form.png)
-
-### Resolution Feedback Modal
-![Resolution Feedback Modal](docs/screenshots/resolution-feedback.png)
-
-### Mentor Dashboard
-![Mentor Dashboard](docs/screenshots/mentor-dashboard.png)
-
-### HOD Dashboard
-![HOD Dashboard](docs/screenshots/hod-dashboard.png)
-
-### Admin Dashboard
-![Admin Dashboard](docs/screenshots/admin-dashboard.png)
-
-### Admin User Management
-![Admin User Management](docs/screenshots/admin-user-management.png)
-
----
+<details>
+<summary>API Overview</summary>
 
 ## API Overview
 
@@ -192,6 +195,8 @@ All routes require `Authorization: Bearer <jwt>` unless marked public.
 | `POST` | `/api/ai/analyze` | `STUDENT` | Request optional Gemini triage suggestions |
 
 ---
+
+</details>
 
 ## Testing & Verification
 
@@ -295,3 +300,20 @@ If starting against an empty database with `APP_DEMO_DATA_ENABLED=false` (recomm
 ## License
 
 Released under the MIT License. See [LICENSE](LICENSE).
+
+## Safe Admin Display Name Correction (Prepared Only)
+
+The following targeted PostgreSQL statement updates only ADM001's display name and leaves role, department, status, credentials, and all other accounts unchanged. It is prepared for an authorized maintenance window and has not been executed:
+
+```sql
+UPDATE users
+SET name = 'CampusCare Administrator'
+WHERE login_id = 'ADM001'
+RETURNING login_id, name, role, department, enabled;
+```
+
+Review the returned row and run inside a transaction with an explicit rollback/commit decision.
+
+## Render Free Instance Reliability
+
+Render documents that free web services spin down after 15 minutes without inbound traffic and take about a minute to start again. This is hosting-plan behavior; application code cannot remove it. The backend container caps the JVM heap at 50% of detected container memory (about 256 MB for a 512 MB instance), leaving headroom for metaspace, threads, direct buffers, and native memory. Monitor startup and memory logs; do not add a keep-alive job, which would consume free hours without preventing plan-level limits.

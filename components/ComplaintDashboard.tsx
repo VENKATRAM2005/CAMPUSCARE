@@ -15,7 +15,7 @@ const Distribution: React.FC<{ title: string; values: Record<string, number> }> 
   const max = Math.max(1, ...entries.map(([, count]) => count));
   return <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
     <h3 className="mb-4 text-sm font-semibold text-slate-800">{title}</h3>
-    {entries.length === 0 ? <p className="text-sm text-slate-500">No complaints yet</p> : <div className="space-y-3">{entries.map(([label, count]) => <div key={label}>
+    {entries.length === 0 ? <p className="text-sm text-slate-500">{title === 'Sentiment' ? 'No sentiment data available' : 'No complaints yet'}</p> : <div className="space-y-3">{entries.map(([label, count]) => <div key={label}>
       <div className="mb-1 flex items-center justify-between gap-3 text-xs"><span className="truncate font-medium text-slate-600">{label.replaceAll('_', ' ')}</span><span className="font-semibold tabular-nums text-slate-800">{count}</span></div>
       <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${distributionColors[label] ?? 'bg-blue-500'}`} style={{ width: `${(count / max) * 100}%` }} /></div>
     </div>)}</div>}

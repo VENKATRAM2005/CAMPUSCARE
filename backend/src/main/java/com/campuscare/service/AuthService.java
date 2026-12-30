@@ -10,12 +10,12 @@ import com.campuscare.entity.Role;
 import com.campuscare.entity.User;
 import com.campuscare.exception.BadRequestException;
 import com.campuscare.exception.ConflictException;
+import com.campuscare.exception.ResourceNotFoundException;
 import com.campuscare.exception.UnauthorizedException;
 import com.campuscare.repository.UserRepository;
 import com.campuscare.security.JwtService;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -24,7 +24,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -53,24 +52,44 @@ public class AuthService {
         }
 
         String loginId = request.getLoginId().trim();
+        String name = request.getName().trim();
         String email = request.getEmail().trim();
+        String department = request.getDepartment() != null && !request.getDepartment().isBlank()
+                ? request.getDepartment().trim()
+                : null;
+        Integer year = request.getYear();
 
-        if (userRepository.existsByLoginId(loginId)) {
+        if ((request.getRole() == Role.STUDENT
+                || request.getRole() == Role.MENTOR
+                || request.getRole() == Role.HOD)
+                && department == null) {
+            throw new BadRequestException("Department is required for " + request.getRole().name() + " accounts");
+        }
+
+        if (request.getRole() == Role.STUDENT) {
+            if (year == null || year < 1 || year > 4) {
+                throw new BadRequestException("Student year must be between 1 and 4");
+            }
+        } else if (year != null) {
+            throw new BadRequestException("Year is only applicable to student accounts");
+        }
+
+        if (userRepository.existsByLoginIdIgnoreCase(loginId)) {
             throw new ConflictException("loginId already exists");
         }
 
-        if (userRepository.existsByEmail(email)) {
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new ConflictException("Email already exists");
         }
 
         User user = User.builder()
                 .loginId(loginId)
-                .name(request.getName().trim())
+                .name(name)
                 .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .role(request.getRole())
-                .department(request.getDepartment())
-                .year(request.getYear())
+                .department(department)
+                .year(year)
                 .firstLogin(true)
                 .enabled(true)
                 .build();
@@ -152,14 +171,12 @@ public class AuthService {
 
     public UserLookupResponse findByLoginId(String loginId) {
         if (loginId == null || loginId.isBlank()) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "loginId cannot be blank");
+            throw new BadRequestException("loginId cannot be blank");
         }
 
         return userRepository.findByLoginId(loginId.trim())
                 .map(this::toUserLookupResponse)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
 
     private UserLookupResponse toUserLookupResponse(User user) {

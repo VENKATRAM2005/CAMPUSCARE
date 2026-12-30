@@ -6,6 +6,7 @@ import {
   RefreshCw,
   Search,
   ShieldAlert,
+  Users,
 } from 'lucide-react';
 import { COMPLAINT_CATEGORIES, PRIORITY_LEVELS } from '../constants';
 import {
@@ -22,6 +23,7 @@ import {
   UserSession,
 } from '../types';
 import StaffComplaintCard from './StaffComplaintCard';
+import AdminUserManagement from './AdminUserManagement';
 
 interface AdminPortalProps {
   session: UserSession;
@@ -37,6 +39,7 @@ interface AdminPortalProps {
 }
 
 const AdminPortal: React.FC<AdminPortalProps> = ({
+  session,
   complaints,
   isLoading,
   error,
@@ -44,7 +47,7 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
   onUpdateStatus,
   onUpdateClassification,
 }) => {
-  const [view, setView] = useState<'ALL' | 'ESCALATIONS'>('ALL');
+  const [view, setView] = useState<'ALL' | 'ESCALATIONS' | 'USERS'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCategory, setFilterCategory] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
@@ -107,12 +110,12 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
             Principal Office &bull; Institution Redressal Authority
           </p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex bg-slate-200 p-1 rounded-2xl shadow-inner">
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex bg-slate-200 p-1 rounded-2xl shadow-inner flex-wrap">
             <button
               type="button"
               onClick={() => setView('ALL')}
-              className={`flex items-center space-x-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+              className={`flex items-center space-x-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
                 view === 'ALL'
                   ? 'bg-white text-slate-900 shadow-md'
                   : 'text-slate-500 hover:text-slate-700'
@@ -124,7 +127,7 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
             <button
               type="button"
               onClick={() => setView('ESCALATIONS')}
-              className={`flex items-center space-x-2 px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+              className={`flex items-center space-x-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
                 view === 'ESCALATIONS'
                   ? 'bg-white text-red-600 shadow-md'
                   : 'text-slate-500 hover:text-slate-700'
@@ -138,20 +141,40 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
                 </span>
               )}
             </button>
+            {session.role === Role.ADMIN && (
+              <button
+                type="button"
+                onClick={() => setView('USERS')}
+                className={`flex items-center space-x-2 px-5 py-3 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                  view === 'USERS'
+                    ? 'bg-white text-violet-700 shadow-md'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
+              >
+                <Users className="h-4 w-4" />
+                <span>User Management</span>
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={onRetry}
-            disabled={isLoading}
-            title="Refresh complaints"
-            className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-500 hover:text-slate-900 transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
+          {view !== 'USERS' && (
+            <button
+              type="button"
+              onClick={onRetry}
+              disabled={isLoading}
+              title="Refresh complaints"
+              className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-500 hover:text-slate-900 transition-colors disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            </button>
+          )}
         </div>
       </div>
 
-      {error && (
+      {view === 'USERS' && session.role === Role.ADMIN ? (
+        <AdminUserManagement session={session} />
+      ) : (
+        <>
+          {error && (
         <div
           role="alert"
           className="p-5 bg-red-50 border border-red-100 rounded-2xl text-red-700 text-sm font-bold flex items-center justify-between gap-4"
@@ -310,6 +333,8 @@ const AdminPortal: React.FC<AdminPortalProps> = ({
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };

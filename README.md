@@ -1,175 +1,297 @@
 # CampusCare
 
-CampusCare is a role-based campus complaint management application. It gives students a consistent way to submit and track complaints, while mentors, Heads of Department, and administrators review and resolve cases through an auditable escalation workflow.
+Role-based college grievance resolution platform with hierarchical escalation, Admin user provisioning, JWT/BCrypt security, and optional Google Gemini AI triage.
 
-> **Project status:** portfolio-ready development project. A public live deployment and screenshots have not yet been published.
+![Status](https://img.shields.io/badge/Status-V1%20Completed%20%26%20Deployed-16a34a)
+![Java](https://img.shields.io/badge/Java-21-007396)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5.3-6db33f)
+![React](https://img.shields.io/badge/React-19-61dafb)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178c6)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-3.4-06b6d4)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%28Neon%29-4169e1)
+![License](https://img.shields.io/badge/License-MIT-slate)
 
-## Problem and solution
+**Live Demo:** [campuscare-fawn-six.vercel.app](https://campuscare-fawn-six.vercel.app) | **Backend API:** [campuscare-backend-v35d.onrender.com](https://campuscare-backend-v35d.onrender.com) | **Repository:** [github.com/VENKATRAM2005/CAMPUSCARE](https://github.com/VENKATRAM2005/CAMPUSCARE)
 
-Campus complaints are often sent through disconnected channels, which makes ownership, progress, and follow-up difficult to track. CampusCare centralizes submission, department routing, status updates, escalation history, and student feedback. Optional Gemini analysis suggests a category, priority, short summary, and sentiment; staff retain control of final decisions.
+> **Project status:** V1 Completed and Deployed. First request to the backend after idle periods may take extra time due to Render free-tier cold starts.
 
-## Features
+---
 
-- Login by institutional login ID, JWT authentication, BCrypt password storage, and mandatory first-login password change.
-- Student complaint submission, tracking, withdrawal while pending, and feedback after resolution.
-- Role and department scoped complaint visibility for Student, Mentor, HOD, and Admin.
-- Manual Mentor → HOD → Admin escalation with reason and persisted history.
-- Staff classification correction with server-side routing and ragging priority enforcement.
-- Role-scoped complaint dashboard with status totals and category/priority distributions.
-- Optional backend Gemini analysis. AI failure does not block manual complaint submission. Sentiment is informational and staff-only.
+## Overview
 
-## Technology
+Higher-education institutions often handle student complaints across disconnected emails, spreadsheets, and messaging threads, leaving ownership, progress, and resolution quality difficult to audit. CampusCare provides a centralized, role-scoped platform where students submit and track grievances while Mentors, Heads of Department (HODs), and Administrators review, classify, escalate, and resolve cases with a full audit trail.
 
-| Area | Technology |
-| --- | --- |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
-| Backend | Java 21, Spring Boot 3, Spring Security, Spring Data JPA |
-| Database | PostgreSQL |
-| Authentication | JWT, BCrypt |
-| AI | Server-side Gemini REST integration (optional) |
-| Tests | JUnit, Spring Boot Test, MockMvc, H2 isolated test database |
-| Deployment packaging | Docker images for frontend and backend |
+### Key Features
 
-## Architecture
+- **Institutional Login ID Authentication:** Login by `loginId` (never email), stateless HS256 JWT tokens, BCrypt password hashing, and mandatory first-login password changes enforced server-side.
+- **Four-Role Governance:** Dedicated portals and backend authorization for **Student**, **Mentor**, **HOD**, and **Admin** accounts.
+- **Automatic Routing & Hierarchical Escalation:** Server-side category routing, enforced `HIGH` priority for ragging complaints, and auditable `MENTOR -> HOD -> ADMIN` escalation with required reasons and retained read-only visibility for prior handlers.
+- **Admin User Management:** Admin-only tab to provision Student, Mentor, and HOD accounts via the existing registration API with department/year validation, duplicate conflict handling, client-side secure temporary password generation, and account lookup.
+- **Optional Gemini AI Triage:** Backend-only Google Gemini REST integration suggesting category, priority, summary, and staff-only sentiment, with rate limiting and graceful fallback to manual submission when unavailable.
+- **Role-Scoped Analytics Dashboard:** Aggregated status totals plus category, priority, and staff-only sentiment distributions scoped to each caller's authorized visibility.
+- **Student Resolution Feedback:** Single-submission star rating and optional comment after resolution, protected against duplicate submissions and unauthorized access.
 
-```text
-Browser (React/Vite) -- authenticated JSON requests --> Spring Boot REST API
-                                                           |          |
-                                                           |          +--> Gemini API (optional)
-                                                           +------------> PostgreSQL
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    User["Browser (Student / Mentor / HOD / Admin)"]
+    FE["Frontend: React 19 + TypeScript + Vite\n(Vercel)"]
+    BE["Backend: Spring Boot 3.5 + Spring Security\n(Render Docker)"]
+    DB[("Database: PostgreSQL\n(Neon)")]
+    AI["Google Gemini API\n(Optional REST Integration)"]
+
+    User --> FE
+    FE -- "HTTPS JSON + Bearer JWT" --> BE
+    BE -- "Spring Data JPA" --> DB
+    BE -- "Server-side API Key" --> AI
 ```
 
-The frontend stores the JWT and sends it through the shared authenticated API client. Spring Security validates the token, applies first-login enforcement, and authorizes each request. The backend applies role, department, ownership, and escalation visibility rules before reading or changing complaint data. Gemini credentials remain on the backend.
+### Deployment Architecture
 
-## Complaint workflow
-
-1. A student submits a complaint with a manually selected category and priority. They may request AI suggestions before submission.
-2. Server-side routing selects the initial department and handler level. Ragging complaints are always HIGH priority.
-3. The current authorized handler updates status or corrects classification. A Mentor may escalate to HOD; HOD may escalate to Admin. Each escalation records its reason and handler.
-4. Admin resolves Admin-level complaints. The student owner can then submit feedback once.
-
-## Data model
-
-- `users`: login ID, identity/profile fields, role, department, enabled state, first-login state, and BCrypt password hash.
-- `complaint`: student ownership, submitted content, final classification/routing, status, remarks, feedback, AI suggestions, sentiment, and status history.
-- `complaint_escalation_history`: complaint reference, old/new level, staff login ID, reason, and timestamp.
-- `complaint_ai_suggestions`: separately stored student analysis results and content fingerprint for secure reuse.
-
-Hibernate schema update is enabled for additive entity changes. Back up the database before deployment upgrades and review schema changes in the target environment. Application tests use an isolated in-memory H2 database; they do not connect to or mutate local PostgreSQL data.
-
-## API overview
-
-All routes below require a bearer JWT unless marked public.
-
-| Method | Route | Purpose |
+| Layer | Hosting / Provider | Notes |
 | --- | --- | --- |
-| POST | `/api/auth/login` (public) | Login by ID and password |
-| PUT | `/api/auth/change-password` | Change password, including first login |
-| POST | `/api/complaints` | Student complaint submission |
-| GET | `/api/complaints` / `/{id}` | Read complaints within caller visibility |
-| GET | `/api/complaints/statistics` | Role-scoped status and classification counts; staff sentiment counts only |
-| PATCH | `/api/complaints/{id}/status` | Authorized status update |
-| PATCH | `/api/complaints/{id}/classification` | Authorized category/priority correction |
-| POST | `/api/complaints/{id}/escalate` | Advance one escalation level with a reason |
-| GET | `/api/complaints/{id}/escalation-history` | Read authorized escalation history |
-| PUT | `/api/complaints/{id}/feedback` | Owner feedback on a resolved complaint |
-| POST | `/api/ai/analyze` | Optional authenticated student analysis |
+| Frontend | Vercel | Static Vite/React bundle served over HTTPS ([campuscare-fawn-six.vercel.app](https://campuscare-fawn-six.vercel.app)) |
+| Backend | Render (Docker) | Java 21 Spring Boot container built from [backend/Dockerfile](backend/Dockerfile) ([campuscare-backend-v35d.onrender.com](https://campuscare-backend-v35d.onrender.com)) |
+| Database | Neon PostgreSQL | Managed serverless PostgreSQL connected via `DB_URL`, `DB_USERNAME`, and `DB_PASSWORD` |
+| AI Triage | Google Gemini API | Optional server-side integration controlled by `GEMINI_API_KEY` |
 
-Validation and authorization are enforced by the backend; the UI is not a security boundary.
+---
 
-## Local setup
+## Technology Stack
 
-Requirements: JDK 21 or 22, Maven 3.9+, Node.js 22+, npm, and PostgreSQL.
+| Area | Technologies |
+| --- | --- |
+| Frontend | React 19, TypeScript 5.8, Vite 6, Tailwind CSS 3, Lucide React |
+| Backend | Java 21, Spring Boot 3.5.3, Spring Security 6, Spring Data JPA, Jakarta Validation |
+| Security | Stateless JWT (JJWT 0.12.6, HS256), BCrypt, method-level RBAC (`@PreAuthorize`), CORS allowlist |
+| Database | PostgreSQL (Neon in production), H2 in-memory (isolated test profile) |
+| AI | Google Gemini REST API (`gemini-2.5-flash` default) with in-memory rate limiting |
+| Testing | JUnit 5, Spring Boot Test, MockMvc, embedded Tomcat real-HTTP tests (`TestRestTemplate`) |
+| Tooling & Packaging | Maven 3.9, ESLint 9, Docker, Nginx |
 
-1. Create a PostgreSQL database named `campuscare` and a database user with access to it.
-2. Copy `backend/.env.example` to a private environment file or export its variables in your shell. Spring Boot does not automatically load `.env` files.
-3. If the users table is empty, provide the four `BOOTSTRAP_ADMIN_*` values. The first Admin password must be at least 12 characters and contain a letter, digit, and symbol. The account is BCrypt-hashed and must change its password at first login. These values are only consumed during first-account provisioning; existing user records are not reseeded.
-4. Keep `APP_DEMO_DATA_ENABLED=false` for normal and production use. Setting it to true requires `DEMO_SEED_PASSWORD` and seeds synthetic local demo accounts only when the users table is empty. All demo accounts require a password change at first login.
-5. From the repository root, install and start the frontend:
+---
 
-   ```powershell
-   npm ci
-   npm run dev
-   ```
+## Four-Role Grievance Resolution Workflow
 
-6. In a second terminal, export backend variables and start Spring Boot:
+```mermaid
+flowchart TD
+    S["Student submits grievance\n(manual category/priority, optional AI suggestions)"]
+    R{"Server-side routing"}
+    M["Mentor\n(ACADEMICS -> student dept)"]
+    H["HOD\n(MENTOR_RELATED -> student dept)"]
+    A["Admin\n(INFRASTRUCTURE -> MAINTENANCE\nRAGGING -> ANTI_RAGGING, forced HIGH\nOTHERS -> ADMINISTRATION)"]
+    RES["Resolved by active tier"]
+    FB["Student submits one-time\nresolution rating & feedback"]
 
-   ```powershell
-   cd backend
-   $env:DB_URL = 'jdbc:postgresql://localhost:5432/campuscare'
-   $env:DB_USERNAME = 'postgres'
-   $env:DB_PASSWORD = '<local database password>'
-   $env:JWT_SECRET = '<random secret of at least 32 characters>'
-   mvn spring-boot:run
-   ```
+    S --> R
+    R --> M
+    R --> H
+    R --> A
+    M -- "Escalate with reason\n(read-only retained)" --> H
+    H -- "Escalate with reason\n(read-only retained)" --> A
+    M --> RES
+    H --> RES
+    A --> RES
+    RES --> FB
+```
 
-For local demo-only seeding, set `APP_DEMO_DATA_ENABLED=true` and supply `DEMO_SEED_PASSWORD` through a private environment value before startup. Never enable it against a production database.
+| Role | Scope & Capabilities |
+| --- | --- |
+| **Student** | Submits complaints, withdraws own `PENDING` complaints, tracks status/escalation timelines, and submits one-time feedback on `RESOLVED` complaints. Cannot view sentiment analytics. |
+| **Mentor** | Handles `ACADEMICS` complaints routed to their department (excluding `MENTOR_RELATED`), updates status/classification, resolves cases, or escalates to `HOD` with a reason while retaining read-only history. |
+| **HOD** | Handles `MENTOR_RELATED` and Mentor-escalated complaints in their department, updates status/classification, resolves cases, or escalates to `ADMIN` with a reason. |
+| **Admin** | Views institutional inventory and statistics, manages `ADMIN`-tier queues (`INFRASTRUCTURE`, `RAGGING`, `OTHERS`, and escalated cases), and provisions accounts via the Admin-only User Management tab. |
 
-## Environment variables
+---
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `DB_URL` | Yes | JDBC PostgreSQL URL; local default is `jdbc:postgresql://localhost:5432/campuscare` |
-| `DB_USERNAME` | Yes | PostgreSQL username |
-| `DB_PASSWORD` | Yes | PostgreSQL password |
-| `JWT_SECRET` | Yes | Signing secret, at least 32 characters; use a cryptographically random value |
-| `PORT` / `SERVER_PORT` | No | Backend listener port; hosting `PORT` takes precedence, default 8080 |
-| `CORS_ALLOWED_ORIGINS` | Production | Comma-separated exact frontend origins; do not use `*` with credentials |
-| `GEMINI_API_KEY` | No | Backend-only Gemini credential; without it AI analysis is unavailable and manual submission remains available |
-| `GEMINI_MODEL` | No | Gemini model, default `gemini-2.5-flash` |
-| `GEMINI_TIMEOUT` | No | Request timeout, default `PT12S` |
-| `AI_ANALYSIS_RATE_LIMIT_REQUESTS` | No | Per-process request limit, default 10 |
-| `AI_ANALYSIS_RATE_LIMIT_WINDOW` | No | Rate-limit window, default `PT1M` |
-| `APP_DEMO_DATA_ENABLED` | No | Explicit local demo seed opt-in; default false |
-| `BOOTSTRAP_ADMIN_LOGIN_ID` | First empty DB only | Initial Admin login ID |
-| `BOOTSTRAP_ADMIN_NAME` | First empty DB only | Initial Admin display name |
-| `BOOTSTRAP_ADMIN_EMAIL` | First empty DB only | Initial Admin email |
-| `BOOTSTRAP_ADMIN_PASSWORD` | First empty DB only | Strong initial password; never commit or log it |
-| `VITE_API_BASE_URL` | Production frontend build | Public backend origin, for example `https://api.example.invalid` |
-| `JPA_SHOW_SQL` | No | SQL logging toggle; defaults false |
+## Admin User Management
 
-Frontend variables prefixed with `VITE_` are public build-time values. Never place database, JWT, bootstrap, or Gemini secrets in frontend variables.
+Accessible strictly inside the Admin Portal under the **User Management** tab and enforced server-side by `hasRole('ADMIN')`, `ROLE_RANK` checks, and `FirstLoginEnforcementFilter`:
 
-## Deployment packaging
+- **Account Creation (`POST /api/auth/register`):** Supports `STUDENT`, `MENTOR`, and `HOD` roles (never `ADMIN` from the UI).
+- **Role-Aware Validation:** Requires non-blank `department` for `STUDENT`, `MENTOR`, and `HOD` (academic departments plus `MAINTENANCE`, `ANTI_RAGGING`, and `ADMINISTRATION` for Mentors); requires `year` (`1`–`4`) for `STUDENT` and rejects `year` for non-`STUDENT` roles.
+- **Secure Temporary Passwords:** Client-side password generator using `crypto.getRandomValues` (unbiased shuffle), visibility toggle, copy action, and policy enforcement (8–100 characters including a letter, digit, and symbol). Passwords are cleared from state after submission and never stored in browser storage.
+- **First-Login Enforcement:** Every newly registered account is saved with `firstLogin = true` and `enabled = true`. API access is blocked with `403 PASSWORD_CHANGE_REQUIRED` until the user changes their password via `PUT /api/auth/change-password`.
+- **Duplicate & Error Handling:** Case-insensitive duplicate `loginId` and `email` checks return structured `409 CONFLICT` responses mapped directly to form fields; validation and parameter errors return structured `400` JSON responses.
+- **Account Lookup (`GET /api/auth/user/{loginId}`):** Verifies existing account metadata (`name`, `role`, `department`, `year`) and returns `404 NOT_FOUND` cleanly for missing accounts instead of falling through to Spring Security's `/error` handler (`401`).
 
-The root `Dockerfile` builds a static frontend image; pass `VITE_API_BASE_URL` as a build argument. `backend/Dockerfile` builds and runs the Java 21 service. Deploy the images to any compatible container host and attach an external PostgreSQL service. The application has no in-repository compose file to avoid accidentally starting an unmanaged database beside existing local data.
+---
 
-The container files make the application portable to free-tier services where available, but free plans, sleep behavior, database persistence, and limits vary by provider and can change. Verify current provider terms and persistent database support before selecting a host. No deployment has been performed.
+## Security Architecture
 
-## Testing
+- **Authentication:** `loginId`-based authentication via `POST /api/auth/login` returning an HS256-signed JWT (`sub` = `loginId`, `role` claim). Missing users and wrong passwords both return `401 INVALID_CREDENTIALS` to avoid account enumeration.
+- **Password Storage:** BCrypt hashing via Spring Security's `PasswordEncoder`. Passwords are never exposed in DTOs, logs, or API responses.
+- **First-Login Gate:** `FirstLoginEnforcementFilter` blocks all endpoints except `POST /api/auth/login` and `PUT /api/auth/change-password` until `firstLogin` is cleared.
+- **Authorization & Data Isolation:** Role, department, ownership, and escalation-tier checks are enforced in controllers and services (`SecurityConfig`, `@PreAuthorize`, `ComplaintService`). UI visibility is never treated as a security boundary.
+- **Structured Error Responses:** `GlobalExceptionHandler` handles validation, constraint violations (`400`), `ResponseStatusException`, conflicts (`409`), missing resources (`404`), and access denied (`403`) directly as JSON so Tomcat does not forward to `/error` (which previously converted missing-user lookups into `401`).
+- **CORS & Secrets:** Configured via `CORS_ALLOWED_ORIGINS` exact origin allowlist with credentials support. Database, JWT, bootstrap admin, and Gemini credentials are read exclusively from environment variables.
 
-Run from the repository root unless noted:
+---
+
+## Gemini AI Integration
+
+- **Endpoint:** `POST /api/ai/analyze` (authenticated `STUDENT` role only).
+- **Capabilities:** Generates suggested category, priority, concise summary, and sentiment (`POSITIVE`, `NEUTRAL`, `NEGATIVE`) via the backend `GeminiRestClient`.
+- **Privacy & Integrity:** `GEMINI_API_KEY` stays strictly on the backend. Sentiment fields are returned only to `MENTOR`, `HOD`, and `ADMIN` roles—never to students. Suggestions are stored in `complaint_ai_suggestions` with a content fingerprint for reuse on matching submissions.
+- **Resilience:** Per-process rate limiting (`AI_ANALYSIS_RATE_LIMIT_REQUESTS` / `AI_ANALYSIS_RATE_LIMIT_WINDOW`) and configurable request timeout (`GEMINI_TIMEOUT`). If the AI key is absent, rate-limited, or times out, complaint submission continues normally in manual mode.
+
+---
+
+## Application Screenshots
+
+> Captured automatically via headless Chrome CDP (`1440×900` desktop viewport at `2×` pixel density) against an **isolated local in-memory H2 database** using synthetic demo accounts and synthetic complaints. No personal data, credentials, or production records appear. Because no `GEMINI_API_KEY` is configured in the isolated test environment, AI suggestions are intentionally left unpopulated (`SENTIMENT: NOT ANALYSED`).
+
+### Landing Page
+![CampusCare Landing Page](docs/screenshots/landing-page.png)
+
+### Student Dashboard
+![Student Dashboard](docs/screenshots/student-dashboard.png)
+
+### Grievance Redressal Form
+![Grievance Redressal Form](docs/screenshots/grievance-form.png)
+
+### Resolution Feedback Modal
+![Resolution Feedback Modal](docs/screenshots/resolution-feedback.png)
+
+### Mentor Dashboard
+![Mentor Dashboard](docs/screenshots/mentor-dashboard.png)
+
+### HOD Dashboard
+![HOD Dashboard](docs/screenshots/hod-dashboard.png)
+
+### Admin Dashboard
+![Admin Dashboard](docs/screenshots/admin-dashboard.png)
+
+### Admin User Management
+![Admin User Management](docs/screenshots/admin-user-management.png)
+
+---
+
+## API Overview
+
+All routes require `Authorization: Bearer <jwt>` unless marked public.
+
+| Method | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/auth/login` | Public | Authenticate by `loginId` and password |
+| `POST` | `/api/auth/register` | `ADMIN` | Provision a new user (`firstLogin = true`) |
+| `GET` | `/api/auth/user/{loginId}` | `ADMIN` or self | Lookup non-sensitive user metadata |
+| `PUT` | `/api/auth/change-password` | Authenticated | Change password and clear first-login requirement |
+| `POST` | `/api/complaints` | `STUDENT` | Submit a complaint with server-side routing |
+| `GET` | `/api/complaints` / `/{id}` | Authenticated | Read complaints within caller's authorized scope |
+| `GET` | `/api/complaints/statistics` | Authenticated | Role-scoped counts (sentiment for staff only) |
+| `PATCH` | `/api/complaints/{id}/status` | Active handler | Update status (`PENDING` -> `IN_PROGRESS` -> `RESOLVED`) and remarks |
+| `PATCH` | `/api/complaints/{id}/classification` | Active handler | Correct category/priority and reroute server-side |
+| `POST` | `/api/complaints/{id}/escalate` | Active `MENTOR`/`HOD` | Escalate one tier with a required reason |
+| `GET` | `/api/complaints/{id}/escalation-history` | Authorized viewer | Read escalation audit trail |
+| `PUT` | `/api/complaints/{id}/feedback` | Owner `STUDENT` | Submit one-time feedback on a resolved complaint |
+| `DELETE` | `/api/complaints/{id}` | Owner `STUDENT` | Withdraw a `PENDING` complaint |
+| `POST` | `/api/ai/analyze` | `STUDENT` | Request optional Gemini triage suggestions |
+
+---
+
+## Testing & Verification
+
+The backend test suite runs against an isolated in-memory H2 database (`test` profile) and never modifies PostgreSQL or Neon data. Latest verified run:
+
+- **51 passing backend tests** (`49` integration tests + `2` unit tests), `0` failures, `0` errors:
+  - `ComplaintSecurityIntegrationTest` — 16 integration tests (RBAC, department isolation, routing, escalation, feedback, dashboard scoping, migration)
+  - `AuthSecurityIntegrationTest` — 12 integration tests (JWT claims, first-login enforcement, RBAC, CORS, disabled accounts)
+  - `ComplaintAnalysisIntegrationTest` — 11 integration tests (AI response parsing, rate limiting, fallback, sentiment privacy, mocked Gemini responses)
+  - `MissingUserHttpIntegrationTest` — 6 real-HTTP embedded Tomcat integration tests verifying `404`/`400`/`401`/`403` error handling
+  - `AdminUserManagementIntegrationTest` — 4 integration tests (Student/Mentor/HOD creation, first-login enforcement, duplicate `409`, department/year validation)
+  - `DataInitializerTest` — 2 unit tests (initial Admin provisioning and empty-DB fail-fast guard)
+- **Frontend verification:** `npm install`, `npx tsc --noEmit`, `npm run build`, and `npm run lint` all pass with exit code `0`.
+
+Run locally:
 
 ```powershell
+# Backend
 cd backend
-mvn clean verify
+mvn test
 cd ..
+
+# Frontend
 npx tsc --noEmit
 npm run build
 npm run lint
-git diff --check
 ```
 
-Integration tests use H2 and cover authentication/first login, role and department access, complaint transitions, escalation, duplicate feedback, AI parsing/fallback, sentiment privacy, dashboard isolation, and the Student → Mentor → HOD → Admin → resolution → feedback flow. Gemini integration tests mock provider responses. Live Gemini requires `GEMINI_API_KEY` and is not claimed by the test results.
+---
 
-## Screenshots and demo
+## Local Setup
 
-Add reviewed screenshots containing synthetic accounts and complaints only:
+### Prerequisites
+- JDK 21+ and Maven 3.9+
+- Node.js 22+ and npm
+- PostgreSQL database (or use the `test` profile with H2 for running tests)
 
-- Student portal: _screenshot to be added_
-- Staff workflow and escalation: _screenshot to be added_
-- Role-based dashboard: _screenshot to be added_
+### 1. Frontend
 
-**Live demo:** _not deployed yet_. Do not publish real student information, credentials, complaint records, database dumps, or JWTs in screenshots or demo data.
+Copy [.env.example](.env.example) values into your environment if overriding the default API URL (`http://localhost:8080`), then install and run:
 
-## Known limitations and future scope
+```powershell
+npm ci
+npm run dev
+```
 
-- Live Gemini behavior depends on an externally supplied key, provider availability, and provider limits.
-- AI rate limiting is in-memory and per backend process; it is not a distributed quota for multi-instance deployments.
-- No email notifications, automated escalation, advanced analytics, export tools, or production observability are included.
-- Browser-level end-to-end tests and a public deployment are not currently configured.
-- Future work may add managed migrations, distributed rate limiting, monitoring, and reviewed presentation assets after deployment needs are confirmed.
+### 2. Backend
+
+Spring Boot does not automatically load `.env` files. Copy the variable names from [backend/.env.example](backend/.env.example) and export them in PowerShell:
+
+```powershell
+cd backend
+$env:DB_URL = 'jdbc:postgresql://localhost:5432/campuscare'
+$env:DB_USERNAME = 'postgres'
+$env:DB_PASSWORD = '<local database password>'
+$env:JWT_SECRET = '<random secret of at least 32 characters>'
+$env:CORS_ALLOWED_ORIGINS = 'http://localhost:5173'
+mvn spring-boot:run
+```
+
+If starting against an empty database with `APP_DEMO_DATA_ENABLED=false` (recommended default), also provide `BOOTSTRAP_ADMIN_LOGIN_ID`, `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, and `BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters with a letter, digit, and symbol).
+
+### Environment Variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `DB_URL` | Yes | PostgreSQL JDBC URL |
+| `DB_USERNAME` | Yes | PostgreSQL username |
+| `DB_PASSWORD` | Yes | PostgreSQL password |
+| `JWT_SECRET` | Yes | Signing secret (minimum 32 characters) |
+| `PORT` / `SERVER_PORT` | No | Listener port (`PORT` takes precedence, default `8080`) |
+| `CORS_ALLOWED_ORIGINS` | Production | Comma-separated exact frontend origins (never `*` with credentials) |
+| `GEMINI_API_KEY` | No | Backend-only Gemini API key (optional; manual flow works without it) |
+| `GEMINI_MODEL` | No | Model identifier (default `gemini-2.5-flash`) |
+| `GEMINI_TIMEOUT` | No | Request timeout (default `PT12S`) |
+| `AI_ANALYSIS_RATE_LIMIT_REQUESTS` | No | Per-process request limit (default `10`) |
+| `AI_ANALYSIS_RATE_LIMIT_WINDOW` | No | Rate-limit window (default `PT1M`) |
+| `BOOTSTRAP_ADMIN_*` | First empty DB | Initial Admin login ID, name, email, and strong password |
+| `APP_DEMO_DATA_ENABLED` | No | Opt-in local demo seeding (keep `false` in production) |
+| `DEMO_SEED_PASSWORD` | If demo enabled | Password used when seeding synthetic local accounts |
+| `JPA_SHOW_SQL` | No | SQL logging toggle (default `false`) |
+| `VITE_API_BASE_URL` | Frontend build | Public backend origin compiled into the frontend bundle |
+
+### Docker Packaging
+
+- Frontend container: [Dockerfile](Dockerfile) (multi-stage Node 22 build served by Nginx via [deploy/nginx.conf](deploy/nginx.conf); supply `--build-arg VITE_API_BASE_URL=<backend-origin>`).
+- Backend container: [backend/Dockerfile](backend/Dockerfile) (Maven build + Eclipse Temurin 21 JRE runtime reading `PORT` and environment secrets).
+
+---
+
+## Limitations
+
+- **Render free-tier cold starts:** The backend container may sleep after inactivity, causing a noticeable delay on the first request.
+- **Gemini API availability and quotas:** AI triage depends on an external API key, upstream uptime, and provider rate/usage quotas. Manual complaint submission works fully without AI.
+- **Single-institution architecture:** Designed for one college/institution instance; multi-tenant isolation is not included in V1.
+- **In-memory AI rate limiting:** Rate limits are enforced per backend process rather than across a distributed store.
+- **Scope exclusions:** Email/SMS notifications, automated SLA-based escalations, and centralized observability dashboards are not part of V1.
+
+---
 
 ## License
 
-See [LICENSE](LICENSE).
+Released under the MIT License. See [LICENSE](LICENSE).
